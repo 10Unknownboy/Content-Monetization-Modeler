@@ -1,0 +1,53 @@
+Shape: (122400, 12)
+Columns: ['video_id', 'date', 'views', 'likes', 'comments', 'watch_time_minutes', 'video_length_minutes', 'subscribers', 'category', 'device', 'country', 'ad_revenue_usd']
+
+Dtypes:
+video_id                 object
+date                     object
+views                     int64
+likes                   float64
+comments                float64
+watch_time_minutes      float64
+video_length_minutes    float64
+subscribers               int64
+category                 object
+device                   object
+country                  object
+ad_revenue_usd          float64
+
+Missing:
+video_id                   0
+date                       0
+views                      0
+likes                   6117
+comments                6112
+watch_time_minutes      6105
+video_length_minutes       0
+subscribers                0
+category                   0
+device                     0
+country                    0
+ad_revenue_usd             0
+
+Duplicates: 2400
+
+Head:
+   video_id                        date  views   likes  comments  watch_time_minutes  video_length_minutes  subscribers       category  device country  ad_revenue_usd
+0  vid_3092  2024-09-24 10:50:40.993199   9936  1221.0     320.0        26497.214184              2.862137       228086  Entertainment      TV      IN      203.178237
+1  vid_3459  2024-09-22 10:50:40.993199  10017   642.0     346.0        15209.747445             23.738069       736015         Gaming  Tablet      CA      140.880508
+2  vid_4784  2024-11-21 10:50:40.993199  10097  1979.0     187.0        57332.658498             26.200634       240534      Education      TV      CA      360.134008
+
+Categories: ['Entertainment', 'Gaming', 'Education', 'Music', 'Tech', 'Lifestyle']
+Devices: ['TV', 'Tablet', 'Mobile', 'Desktop']
+Countries: ['IN', 'CA', 'UK', 'US', 'DE', 'AU']
+
+Describe:
+               views          likes       comments  watch_time_minutes  video_length_minutes    subscribers  ad_revenue_usd
+count  122400.000000  116283.000000  116288.000000       116295.000000         122400.000000  122400.000000   122400.000000
+mean     9999.856283    1099.633618     274.396636        37543.827721             16.014165  502191.719902      252.727210
+std        99.881260     519.424089     129.741739        12987.724246              8.083790  288397.470103       61.957052
+min      9521.000000     195.000000      48.000000        14659.105562              2.000142    1005.000000      126.590603
+25%      9933.000000     650.000000     162.000000        26366.320569              9.004695  252507.500000      199.902018
+50%     10000.000000    1103.000000     274.000000        37531.990337             16.005906  503465.500000      252.749699
+75%     10067.000000    1547.000000     387.000000        48777.782090             23.021260  752192.000000      305.597518
+max     10468.000000    2061.000000     515.000000        61557.670089             29.999799  999997.000000      382.768254

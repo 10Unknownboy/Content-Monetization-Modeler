@@ -179,3 +179,8 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+
+# ── Content Monetization Modeler ────────────────────────
+models/*.pkl
+outputs/
+data/cleaned_dataset.csv
