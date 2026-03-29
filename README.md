@@ -1,0 +1,2 @@
+# Content Monetization Modeler
+Content Monetization Modeler is a machine learning project that predicts YouTube ad revenue using regression models. It includes data cleaning, feature engineering, exploratory data analysis, and model evaluation using metrics like R², RMSE, and MAE. The project also features an interactive Streamlit app where users can input video metrics and get revenue predictions. Built with Python, Pandas, Scikit-learn, and Streamlit, this project helps understand key factors driving content monetization.
