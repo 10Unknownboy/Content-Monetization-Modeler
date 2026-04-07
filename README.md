@@ -160,7 +160,7 @@ Content Monetization Modeler/
 ### Step 1 — Clone the Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/10Unknownboy/Content-Monetization-Modeler.git
 cd "Content Monetization Modeler"
 ```
 
