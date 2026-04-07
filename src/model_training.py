@@ -1,9 +1,8 @@
 """
 Model Training module for Content Monetization Modeler.
 
-Trains 5 regression models, evaluates them on train/test splits, performs
-5-fold cross-validation to check for overfitting, and persists the best
-model along with diagnostic visualizations.
+Trains 5 regression models, evaluates them on train/test splits, and
+persists the best model along with diagnostic visualizations.
 
 Models:
   1. Linear Regression      — Baseline linear model
@@ -20,7 +19,7 @@ import matplotlib
 matplotlib.use("Agg")  # Headless rendering
 import matplotlib.pyplot as plt
 
-from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeRegressor
@@ -37,7 +36,7 @@ from src.utils import (
 logger = get_logger("model_training")
 
 # ── Model definitions ───────────────────────────────────────────────────────
-# Hyperparameters are intentionally moderate to avoid overfitting while
+# Hyperparameters are kept moderate to balance bias and variance while
 # still capturing the dominant signal in the data.
 MODELS = {
     "Linear Regression": LinearRegression(),
@@ -112,37 +111,13 @@ def evaluate_model(model, X_test, y_test):
     }
 
 
-def evaluate_train_score(model, X_train, y_train):
-    """Compute R² on training data to detect overfitting."""
-    y_pred_train = model.predict(X_train)
-    return round(r2_score(y_train, y_pred_train), 6)
 
-
-def run_cross_validation(model, X_train, y_train, cv=5):
-    """
-    Run k-fold cross-validation and return (mean_R², std_R²).
-
-    For SVR, a subsample of 5000 rows is used because SVR's O(n²)
-    training complexity makes full CV prohibitively slow.
-    """
-    if isinstance(model, SVR) and len(X_train) > 5000:
-        sample_idx = np.random.RandomState(42).choice(
-            len(X_train), size=5000, replace=False,
-        )
-        X_cv = X_train.iloc[sample_idx]
-        y_cv = y_train.iloc[sample_idx]
-    else:
-        X_cv = X_train
-        y_cv = y_train
-
-    scores = cross_val_score(model, X_cv, y_cv, cv=cv, scoring="r2", n_jobs=-1)
-    return round(scores.mean(), 6), round(scores.std(), 6)
 
 
 # ── Training Loop ──────────────────────────────────────────────────────────
 def train_all_models(X_train, X_test, y_train, y_test):
     """
-    Train all 5 models, evaluate train/test performance, and run CV.
+    Train all 5 models and evaluate on the test set.
 
     Returns:
         results       : dict mapping model name → metrics dict
@@ -171,35 +146,13 @@ def train_all_models(X_train, X_test, y_train, y_test):
         # Evaluate on held-out test set
         test_metrics = evaluate_model(model, X_test, y_test)
 
-        # Evaluate on training set to compute overfitting gap
-        train_r2 = evaluate_train_score(model, X_train, y_train)
-
-        # Cross-validation for generalization estimate
-        cv_mean, cv_std = run_cross_validation(model, X_train, y_train)
-
-        # Gap = Train R² - Test R²; large gaps signal overfitting
-        overfit_gap = round(train_r2 - test_metrics["r2_score"], 6)
-
-        results[name] = {
-            **test_metrics,
-            "train_r2": train_r2,
-            "cv_r2_mean": cv_mean,
-            "cv_r2_std": cv_std,
-            "overfit_gap": overfit_gap,
-        }
+        results[name] = {**test_metrics}
         trained_models[name] = model
 
         logger.info(
-            f"    Train R²: {train_r2:.4f} | Test R²: {test_metrics['r2_score']:.4f} | "
-            f"Gap: {overfit_gap:.4f} | CV R²: {cv_mean:.4f} +/- {cv_std:.4f}"
+            f"    R²: {test_metrics['r2_score']:.4f} | "
+            f"RMSE: {test_metrics['rmse']:.4f} | MAE: {test_metrics['mae']:.4f}"
         )
-        logger.info(
-            f"    RMSE: {test_metrics['rmse']:.4f} | MAE: {test_metrics['mae']:.4f}"
-        )
-
-        # Flag potential overfitting when the gap exceeds 5%
-        if overfit_gap > 0.05:
-            logger.warning(f"    !! Potential overfitting detected (gap > 0.05)")
 
     return results, trained_models
 
@@ -222,18 +175,14 @@ def plot_model_comparison(results):
     model_names = list(results.keys())
     fig, axes = plt.subplots(1, 3, figsize=(18, 6))
 
-    # Panel 1: Train vs Test R²
-    train_r2 = [results[m]["train_r2"] for m in model_names]
+    # Panel 1: Test R²
     test_r2 = [results[m]["r2_score"] for m in model_names]
     y_pos = np.arange(len(model_names))
-    axes[0].barh(y_pos + 0.15, train_r2, 0.3, label="Train R2",
+    axes[0].barh(y_pos, test_r2, 0.4,
                 color=COLORS["accent_primary"], alpha=0.8)
-    axes[0].barh(y_pos - 0.15, test_r2, 0.3, label="Test R2",
-                color=COLORS["accent_secondary"], alpha=0.8)
     axes[0].set_yticks(y_pos)
     axes[0].set_yticklabels(model_names)
-    axes[0].set_title("Train vs Test R-Squared", fontsize=12, fontweight="bold")
-    axes[0].legend(fontsize=9)
+    axes[0].set_title("Test R-Squared", fontsize=12, fontweight="bold")
 
     # Panel 2: RMSE with value annotations
     rmse_vals = [results[m]["rmse"] for m in model_names]
@@ -343,70 +292,17 @@ def plot_feature_importance(trained_models, feature_names):
     logger.info(f"  Saved: 12_feature_importance.png")
 
 
-# ── Visualization: Overfitting Analysis ────────────────────────────────────
-def plot_overfitting_analysis(results):
-    """Two-panel chart: Train vs Test R² bars and CV scores with error bars."""
-    logger.info("Plotting overfitting analysis...")
 
-    plt.rcParams.update({
-        "figure.facecolor": COLORS["bg_primary"],
-        "axes.facecolor": COLORS["bg_secondary"],
-        "text.color": COLORS["text_primary"],
-        "axes.labelcolor": COLORS["text_primary"],
-        "xtick.color": COLORS["text_secondary"],
-        "ytick.color": COLORS["text_secondary"],
-    })
-
-    model_names = list(results.keys())
-    train_r2 = [results[m]["train_r2"] for m in model_names]
-    test_r2 = [results[m]["r2_score"] for m in model_names]
-    cv_r2 = [results[m]["cv_r2_mean"] for m in model_names]
-    cv_std = [results[m]["cv_r2_std"] for m in model_names]
-
-    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
-    x = np.arange(len(model_names))
-    width = 0.35
-
-    # Left: Train vs Test R² side-by-side bars
-    axes[0].bar(x - width / 2, train_r2, width, label="Train R2",
-               color=COLORS["accent_primary"], alpha=0.8)
-    axes[0].bar(x + width / 2, test_r2, width, label="Test R2",
-               color=COLORS["accent_secondary"], alpha=0.8)
-    axes[0].set_xticks(x)
-    axes[0].set_xticklabels(model_names, rotation=30, ha="right", fontsize=9)
-    axes[0].set_ylabel("R-Squared Score")
-    axes[0].set_title("Overfitting Check: Train vs Test R2",
-                     fontsize=12, fontweight="bold")
-    axes[0].legend()
-    axes[0].set_ylim(0.85, 1.0)
-
-    # Right: CV scores with std deviation error bars
-    axes[1].bar(x, cv_r2, width, yerr=cv_std, capsize=5,
-               color=COLORS["accent_primary"], alpha=0.8,
-               error_kw={"ecolor": COLORS["accent_warning"], "linewidth": 2})
-    axes[1].set_xticks(x)
-    axes[1].set_xticklabels(model_names, rotation=30, ha="right", fontsize=9)
-    axes[1].set_ylabel("R-Squared Score")
-    axes[1].set_title("5-Fold Cross-Validation R2 Scores",
-                     fontsize=12, fontweight="bold")
-    axes[1].set_ylim(0.85, 1.0)
-
-    fig.suptitle("Overfitting Analysis", fontsize=16, fontweight="bold", y=1.02)
-    fig.tight_layout()
-    path = EDA_PLOT_DIR / "13_overfitting_analysis.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
-    plt.close(fig)
-    logger.info(f"  Saved: 13_overfitting_analysis.png")
 
 
 # ── Full Pipeline ───────────────────────────────────────────────────────────
 def run_model_training(df):
     """
     Execute the full model training pipeline:
-      Prepare -> Train -> Evaluate -> Cross-validate -> Visualize -> Save.
+      Prepare -> Train -> Evaluate -> Visualize -> Save.
 
     Selects the best model by test-set R², persists it, and generates
-    four diagnostic plot files.
+    diagnostic plot files.
 
     Args:
         df: Cleaned, feature-engineered DataFrame.
@@ -421,7 +317,7 @@ def run_model_training(df):
     # Split and scale data
     X_train, X_test, y_train, y_test, scaler, feature_names = prepare_data(df)
 
-    # Train all models with cross-validation and overfitting checks
+    # Train and evaluate all models
     results, trained_models = train_all_models(X_train, X_test, y_train, y_test)
 
     # Select the best model by highest test R²
@@ -449,22 +345,20 @@ def run_model_training(df):
     plot_model_comparison(results)
     plot_residuals(trained_models, X_test, y_test)
     plot_feature_importance(trained_models, feature_names)
-    plot_overfitting_analysis(results)
+
 
     # Print a formatted summary table to the console
     logger.info("\n" + "=" * 70)
     logger.info("MODEL EVALUATION SUMMARY")
     logger.info("=" * 70)
     logger.info(
-        f"{'Model':<28} {'Train R2':>10} {'Test R2':>10} {'Gap':>8} "
-        f"{'CV R2':>12} {'RMSE':>10} {'MAE':>10}"
+        f"{'Model':<28} {'Test R2':>10} {'RMSE':>10} {'MAE':>10}"
     )
-    logger.info("-" * 90)
+    logger.info("-" * 60)
     for name, metrics in results.items():
         marker = " << BEST" if name == best_name else ""
         logger.info(
-            f"{name:<28} {metrics['train_r2']:>10.4f} {metrics['r2_score']:>10.4f} "
-            f"{metrics['overfit_gap']:>8.4f} {metrics['cv_r2_mean']:>6.4f}+/-{metrics['cv_r2_std']:.4f} "
+            f"{name:<28} {metrics['r2_score']:>10.4f} "
             f"{metrics['rmse']:>10.4f} {metrics['mae']:>10.4f}{marker}"
         )
     logger.info("=" * 70)

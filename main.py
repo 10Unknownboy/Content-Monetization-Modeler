@@ -57,8 +57,7 @@ def main():
         run_eda(df, encoders)
 
         # ── Step 4: Model Training & Evaluation ────────────────────────
-        # Trains 5 regression models, evaluates on train/test sets,
-        # runs 5-fold cross-validation, checks for overfitting,
+        # Trains 5 regression models, evaluates on the test set,
         # and persists the best model as a .pkl artifact.
         logger.info("\n[STEP 4/4] Model Training & Evaluation")
         results = run_model_training(df)

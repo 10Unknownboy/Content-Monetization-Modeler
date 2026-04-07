@@ -5,7 +5,7 @@ Provides four interactive tabs:
   1. Home          — Project overview, dataset summary, revenue distribution.
   2. EDA Dashboard — Filterable Plotly charts for exploratory analysis.
   3. Predict Revenue — Input form with real-time model prediction & gauge.
-  4. Model Insights — Performance comparison, overfitting analysis, plots.
+  4. Model Insights — Performance comparison and diagnostic plots.
 
 Uses a modern dark colour palette with indigo/teal accents and the
 Plotly "plotly_dark" template for visual consistency.
@@ -558,7 +558,7 @@ def render_predict():
 # ═══════════════════════════════════════════════════════════════════════════
 
 def render_insights():
-    """Model insights — comparison table, overfitting analysis, and plots."""
+    """Model insights — comparison table and diagnostic plots."""
     st.title("Model Insights")
 
     results = load_results()
@@ -578,11 +578,7 @@ def render_insights():
     for name, m in metrics.items():
         row = {
             "Model": name,
-            "Train R2": m.get("train_r2", "N/A"),
             "Test R2": m["r2_score"],
-            "Overfit Gap": m.get("overfit_gap", "N/A"),
-            "CV R2 Mean": m.get("cv_r2_mean", "N/A"),
-            "CV R2 Std": m.get("cv_r2_std", "N/A"),
             "RMSE": m["rmse"],
             "MAE": m["mae"],
             "Best": "Yes" if name == best_name else "",
@@ -638,54 +634,7 @@ def render_insights():
         dark_layout(fig, 350)
         st.plotly_chart(fig, use_container_width=True)
 
-    # ── Overfitting analysis charts ─────────────────────────────────────
-    if all("train_r2" in metrics[m] for m in model_names):
-        st.markdown("---")
-        st.subheader("Overfitting Analysis")
-        col_ov1, col_ov2 = st.columns(2)
 
-        with col_ov1:
-            # Train vs Test R² side-by-side bars
-            train_r2 = [metrics[m]["train_r2"] for m in model_names]
-            test_r2 = [metrics[m]["r2_score"] for m in model_names]
-
-            fig = go.Figure()
-            fig.add_trace(go.Bar(
-                name="Train R2", x=model_names, y=train_r2,
-                marker_color=ACCENT, textfont=dict(color=TXT),
-            ))
-            fig.add_trace(go.Bar(
-                name="Test R2", x=model_names, y=test_r2,
-                marker_color=ACCENT2, textfont=dict(color=TXT),
-            ))
-            fig.update_layout(
-                barmode="group", yaxis_title="R-Squared",
-                title="Train vs Test R-Squared",
-            )
-            dark_layout(fig, 400)
-            st.plotly_chart(fig, use_container_width=True)
-
-        with col_ov2:
-            # Overfitting gap bars with a 0.05 threshold line
-            gaps = [metrics[m].get("overfit_gap", 0) for m in model_names]
-            gap_colors = [DANGER if g > 0.05 else ACCENT2 for g in gaps]
-
-            fig = go.Figure(go.Bar(
-                x=model_names, y=gaps,
-                marker_color=gap_colors,
-                text=[f"{g:.4f}" for g in gaps],
-                textposition="outside", textfont=dict(color=TXT),
-            ))
-            fig.add_hline(
-                y=0.05, line_dash="dash", line_color=WARN,
-                annotation_text="Overfitting threshold (0.05)",
-            )
-            fig.update_layout(
-                yaxis_title="Train - Test Gap",
-                title="Overfitting Gap per Model",
-            )
-            dark_layout(fig, 400)
-            st.plotly_chart(fig, use_container_width=True)
 
     # ── Static EDA plots gallery ────────────────────────────────────────
     st.markdown("---")
